@@ -1,7 +1,7 @@
 import type { SleepRecord } from "@/types/sleep";
 import { getSleepDuration } from "@/utils/sleep";
 import { clearStartTime, loadStartTime, storeSleepRecord, storeStartTime } from "@/utils/sleepStorage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
 // let testAttempts = 0;
@@ -38,7 +38,8 @@ export default function Homescreen() {
     const [sleepRecords, setSleepRecords] = useState<SleepRecord[]>([]);
     const [pendingRecord, setPendingRecord] =
         useState<SleepRecord | null>(null);
-    const [isFinishing, setIsFinishing] = useState<boolean>(false);
+    const [isBusy, setIsBusy] = useState<boolean>(false);
+    const operationInProgress = useRef(false);
 
     useEffect(() => {
         async function reloadStartTime(): Promise<void>{
@@ -59,6 +60,11 @@ export default function Homescreen() {
      * @return  Promise<voide> nothing
      */
     async function handlePress(): Promise<void> {
+        if (operationInProgress.current == true){
+            return
+        }
+        operationInProgress.current = true;
+        setIsBusy(true)
         console.log(isSleeping ? CLICK_WAKE_MSG : CLICK_SLEEP_MSG);
 
         if (!isSleeping) {
@@ -76,6 +82,10 @@ export default function Homescreen() {
                     "Start Failed",
                     "Fail to start recording!"
                 )
+            }
+            finally{
+                operationInProgress.current = false;
+                setIsBusy(false);
             }
         } else {
             const now = new Date();
@@ -120,6 +130,8 @@ export default function Homescreen() {
      */
     async function saveRecord(record: SleepRecord): Promise<void> {
         // testAttempts++;
+        setIsBusy(true);
+        operationInProgress.current = true;
         try {
             // Test the Retry Button
             /**
@@ -145,30 +157,38 @@ export default function Homescreen() {
             console.error(error);
             setPendingRecord(prev => prev == null ? record : prev);
             // Alert to users and allow them retry
+            operationInProgress.current = false;
+            setIsBusy(false);
             Alert.alert(
                 "Save Failed!",
                 SAVE_FAILURE_MSG,
-                [{ text: "Retry", onPress: () => saveRecord(record) }]);
+                [{ text: "Retry", onPress: () => {
+                        if (operationInProgress.current == true) return;
+                        saveRecord(record);
+                    }
+                }]);
             return;
         }
     }
 
     async function finishSleepSession(): Promise<void> {
         try{
-            setIsFinishing(true);
             await clearStartTime();
             setStartTime(null);
             setIsSleeping(false);
             setPendingRecord(null);
-            setIsFinishing(false);
+            setIsBusy(false);
+            operationInProgress.current = false;
         }
         catch(error) {
             console.error(error);
-
             Alert.alert(
                 "Retry",
                 "Fail to finish the sleep session!",
-                [{text: "Retry", onPress: finishSleepSession}]
+                [{text: "Retry", onPress: () => {
+                        finishSleepSession();
+                    }
+                }]
             );
         }
     }
@@ -198,7 +218,7 @@ export default function Homescreen() {
 
             <Pressable 
             onPress={handlePress} 
-            disabled={isFinishing}>
+            disabled={isBusy}>
                 <Text style={{
                     color: "white",
                     fontSize: 18,

@@ -8,7 +8,8 @@ Happeey is an early-stage mobile app for recording sleep sessions. The current i
 
 - Persist a sleep session's start time and restore an active session when the home screen mounts.
 - Set the home heading to welcome or recording based on whether a sleep session is active.
-- End a session with **Wake Up**, calculate its duration, and remove the persisted start time. Disable the session button while finishing, with a retry alert if cleanup fails.
+- End a session with **Wake Up**, calculate its duration, and remove the persisted start time, with a retry alert if cleanup fails.
+- Disable the sleep-session button during start, save, and finish operations, with an immediate guard against repeated taps while starting or saving.
 - Display the latest formatted duration on the home screen.
 - Skip saving sleep sessions that round to zero minutes.
 - Show an empty-state message when there are no saved sleep records.
